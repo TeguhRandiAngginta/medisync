@@ -276,8 +276,14 @@ class BugfixRegressionTest extends TestCase
 
         $p->delete();
         $this->actingAs($kasir)->post(route('prescriptions.restore', $p->id))->assertForbidden();
-        $this->actingAs($kasir)->delete(route('prescriptions.force-delete', $p->id))->assertForbidden();
         $this->assertSoftDeleted('prescriptions', ['id' => $p->id]);
+    }
+
+    public function test_prescription_force_delete_route_is_removed_for_retention_policy(): void
+    {
+        // Resep wajib disimpan 5 tahun (config medisync.prescription_retention_years): tidak ada hapus permanen.
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('prescriptions.force-delete'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('prescriptions.bulk-force-delete'));
     }
 
     public function test_dispensed_prescription_cannot_be_trashed(): void
@@ -290,16 +296,16 @@ class BugfixRegressionTest extends TestCase
         $this->assertNull($p->fresh()->deleted_at);
     }
 
-    public function test_force_delete_removes_prescription_attachment_file(): void
+    public function test_trashing_prescription_keeps_attachment_file_for_retention(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
-        \Illuminate\Support\Facades\Storage::disk('public')->put('prescriptions/x.jpg', 'img');
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::disk('local')->put('prescriptions/x.jpg', 'img');
         $p = $this->prescription('DRAFT', 'prescriptions/x.jpg');
-        $p->delete();
 
-        $this->actingAs($this->user)->delete(route('prescriptions.force-delete', $p->id))->assertSessionHasNoErrors();
+        $this->actingAs($this->user)->delete(route('prescriptions.destroy', $p->id))->assertSessionHasNoErrors();
 
-        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing('prescriptions/x.jpg');
+        $this->assertSoftDeleted('prescriptions', ['id' => $p->id]);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists('prescriptions/x.jpg');
     }
 
     public function test_supplier_code_of_trashed_supplier_is_rejected_by_validation(): void
