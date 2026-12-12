@@ -17,7 +17,7 @@ class StockAdjustmentController extends Controller
     {
         $trashed = $request->boolean('trashed', false);
 
-        $query = StockAdjustment::with(['medicine', 'productBatch', 'user'])
+        $query = StockAdjustment::with(['medicine', 'productBatch', 'user:id,name'])
             ->when($trashed, fn($q) => $q->onlyTrashed(), fn($q) => $q->withoutTrashed())
             ->orderBy($trashed ? 'deleted_at' : 'created_at', 'desc');
 
@@ -73,7 +73,7 @@ class StockAdjustmentController extends Controller
         $request->validate([
             'product_batch_id' => 'required|exists:product_batches,id',
             'actual_stock' => 'required|integer|min:0',
-            'type' => 'required|in:DAMAGE,EXPIRED,LOST,CORRECTION',
+            'type' => 'required|in:DAMAGE,EXPIRED,LOST,CORRECTION,RETURN_PBF',
             'notes' => 'nullable|string|max:500',
         ]);
 
@@ -87,7 +87,7 @@ class StockAdjustmentController extends Controller
 
             return redirect()->route('stock-adjustments.index')->with('success', 'Stock opname berhasil dicatat dan stok disesuaikan!');
         } catch (\Exception $e) {
-            return back()->withErrors(['message' => 'Gagal memperbarui stok: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memperbarui stok: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -117,7 +117,7 @@ class StockAdjustmentController extends Controller
                 ->with('success', 'Catatan stock opname berhasil dipindahkan ke tong sampah dan saldo stok dikembalikan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal membatalkan stock opname: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal membatalkan stock opname: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -146,7 +146,7 @@ class StockAdjustmentController extends Controller
                 ->with('success', 'Catatan stock opname berhasil dipulihkan dan saldo stok disesuaikan kembali.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan stock opname: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan stock opname: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -177,7 +177,7 @@ class StockAdjustmentController extends Controller
                 ->with('success', "Catatan stock opname #{$adjId} berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus permanen: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus permanen: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -205,7 +205,7 @@ class StockAdjustmentController extends Controller
                 ->with('success', count($adjustments) . ' catatan stock opname berhasil dipindahkan ke tong sampah.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal membatalkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal membatalkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -233,7 +233,7 @@ class StockAdjustmentController extends Controller
                 ->with('success', count($adjustments) . ' catatan stock opname berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -262,7 +262,7 @@ class StockAdjustmentController extends Controller
                 ->with('success', "{$count} catatan stock opname berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 

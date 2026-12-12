@@ -32,7 +32,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user() ? $request->user()->load('role') : null,
+                'user' => $request->user() ? $request->user()->load(['role', 'branch']) : null,
                 'active_shift' => $request->user() 
                     ? \App\Models\CashRegister::where('user_id', $request->user()->id)->where('status', 'open')->first() 
                     : null,

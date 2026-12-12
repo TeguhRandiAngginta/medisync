@@ -10,7 +10,7 @@ class AlertService
 {
     public static function getExpiringBatches(int $daysThreshold = 90)
     {
-        $targetDate = Carbon::now()->addDays($daysThreshold);
+        $targetDate = Carbon::today()->addDays($daysThreshold);
 
         return ProductBatch::with('medicine')
             ->where('stock_quantity', '>', 0)
@@ -18,9 +18,13 @@ class AlertService
             ->orderBy('expired_date', 'asc')
             ->get()
             ->map(function ($batch) {
-                $daysLeft = (int) Carbon::now()->diffInDays(Carbon::parse($batch->expired_date), false);
-                $batch->days_left = $daysLeft;
-                $batch->status_label = $daysLeft < 0 ? 'EXPIRED' : ($daysLeft <= 30 ? 'CRITICAL' : 'WARNING');
+                $unitHpp = (float) ($batch->purchase_price > 0
+                    ? $batch->purchase_price
+                    : ($batch->medicine->purchase_price ?? 0));
+                $batch->days_left = BatchStatusService::daysLeft($batch->expired_date);
+                $batch->status_label = BatchStatusService::statusFor($batch->expired_date);
+                $batch->unit_hpp = $unitHpp;
+                $batch->estimated_value = round($unitHpp * (int) $batch->stock_quantity, 2);
                 return $batch;
             });
     }

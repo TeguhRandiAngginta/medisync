@@ -99,7 +99,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Tipe Lokasi {$name} berhasil dipindahkan ke tong sampah.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -114,7 +114,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Tipe Lokasi {$locationType->name} berhasil dipulihkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -140,7 +140,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Tipe Lokasi {$name} berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -177,7 +177,7 @@ class ReferenceController extends Controller
             return back()->with('success', $deleted . ' tipe lokasi berhasil dipindahkan ke tong sampah.' . $skipNote);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -199,7 +199,7 @@ class ReferenceController extends Controller
             return back()->with('success', count($types) . ' tipe lokasi berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -246,7 +246,7 @@ class ReferenceController extends Controller
             return back()->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -295,7 +295,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Tipe Supplier {$name} berhasil dipindahkan ke tong sampah.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -310,7 +310,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Tipe Supplier {$supplierType->name} berhasil dipulihkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -336,7 +336,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Tipe Supplier {$name} berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -373,7 +373,7 @@ class ReferenceController extends Controller
             return back()->with('success', $deleted . ' tipe supplier berhasil dipindahkan ke tong sampah.' . $skipNote);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -395,7 +395,7 @@ class ReferenceController extends Controller
             return back()->with('success', count($types) . ' tipe supplier berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -442,7 +442,7 @@ class ReferenceController extends Controller
             return back()->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -487,7 +487,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Golongan obat {$name} berhasil dipindahkan ke tong sampah.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -502,7 +502,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Golongan obat {$category->name} berhasil dipulihkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -524,7 +524,7 @@ class ReferenceController extends Controller
             return back()->with('success', "Golongan obat {$name} berhasil dihapus permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -561,7 +561,7 @@ class ReferenceController extends Controller
             return back()->with('success', $deleted . ' golongan obat berhasil dipindahkan ke tong sampah.' . $skipNote);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -583,7 +583,7 @@ class ReferenceController extends Controller
             return back()->with('success', count($categories) . ' golongan obat berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -630,7 +630,7 @@ class ReferenceController extends Controller
             return back()->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 }

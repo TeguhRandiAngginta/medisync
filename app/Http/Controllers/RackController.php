@@ -112,7 +112,7 @@ class RackController extends Controller
             return redirect()->route('racks.index')->with('success', "Lokasi rak {$rackName} berhasil dipindahkan ke tong sampah.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -130,7 +130,7 @@ class RackController extends Controller
                 ->with('success', "Lokasi rak {$rack->name} berhasil dipulihkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -159,7 +159,7 @@ class RackController extends Controller
                 ->with('success', "Lokasi rak {$rackName} berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -197,7 +197,7 @@ class RackController extends Controller
             return redirect()->route('racks.index')->with('success', $deleted . ' lokasi rak berhasil dipindahkan ke tong sampah.' . $skipNote);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -221,7 +221,7 @@ class RackController extends Controller
                 ->with('success', count($racks) . ' lokasi rak berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -268,7 +268,7 @@ class RackController extends Controller
             return redirect()->route('racks.index', ['trashed' => true])->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 }

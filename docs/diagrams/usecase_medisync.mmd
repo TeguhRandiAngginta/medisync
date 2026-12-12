@@ -1,0 +1,79 @@
+flowchart LR
+    %% Definisi Aktor
+    Kasir["Aktor: Kasir"]
+    Apoteker["Aktor: Apoteker"]
+    Pemilik["Aktor: Pemilik (Superadmin)"]
+
+    %% Generalisasi Hak Akses Aktor (Inheritance RBAC)
+    Pemilik -->|Generalisasi Peran| Apoteker
+    Apoteker -->|Generalisasi Peran| Kasir
+
+    subgraph MediSync["Sistem Informasi Manajemen Apotek MediSync"]
+        direction LR
+
+        subgraph GrupUmum["Modul Operasional Kasir & Layanan Resep"]
+            UC_Auth(["Autentikasi & Kelola Profil"])
+            UC_Dash(["Lihat Dashboard & Peringatan FEFO"])
+            UC_Shift(["Buka & Tutup Shift Kasir (Rekonsiliasi Kas)"])
+            UC_POS(["Transaksi Penjualan POS & Cetak Struk"])
+            UC_FEFO(["Alokasi & Potong Stok Batch FEFO"])
+            UC_SmartSearch(["Pencarian Obat Berbasis Gejala AI"])
+            UC_RedeemRx(["Penebusan Resep Dokter di POS"])
+            UC_InputRx(["Input & Lihat Resep Masuk"])
+            UC_ScanRx(["Ekstraksi Foto Resep via AI"])
+            UC_SalesHist(["Lihat Riwayat Penjualan"])
+        end
+
+        subgraph GrupFarmasi["Modul Inventaris & Kefarmasian"]
+            UC_Med(["Kelola Master Obat & Trash Obat"])
+            UC_Sup(["Kelola Data Supplier"])
+            UC_Rack(["Kelola Lokasi Rak Penyimpanan"])
+            UC_PO(["Kelola Faktur Pembelian PBF & Cetak PDF"])
+            UC_RegBatch(["Registrasi Product Batch & Tanggal ED"])
+            UC_ScanInv(["Ekstraksi Foto Faktur PBF via AI"])
+            UC_BatchMon(["Pantau Daftar Batch & Status Kedaluwarsa"])
+            UC_Opname(["Kelola Stock Opname & Penyesuaian Stok"])
+            UC_ManageRx(["Edit, Hapus & Pulihkan Resep"])
+        end
+
+        subgraph GrupEksekutif["Modul Eksekutif, Referensi & Audit"]
+            UC_Ref(["Kelola Master Referensi (Tipe Lokasi, Supplier, Kategori BPOM)"])
+            UC_User(["Kelola Akun Pengguna & Role"])
+            UC_Report(["Lihat Laporan Keuangan, HPP, Buku Besar Stok & Ekspor Excel"])
+            UC_Audit(["Lihat Audit Trail Aktivitas Sistem"])
+            UC_TrashTx(["Pulihkan & Hapus Permanen Trash Transaksi"])
+        end
+
+        %% Relasi Include & Extend
+        UC_POS -. "«include»" .-> UC_FEFO
+        UC_POS -. "«extend»" .-> UC_SmartSearch
+        UC_POS -. "«extend»" .-> UC_RedeemRx
+        UC_InputRx -. "«extend»" .-> UC_ScanRx
+
+        UC_PO -. "«include»" .-> UC_RegBatch
+        UC_PO -. "«extend»" .-> UC_ScanInv
+    end
+
+    %% Asosiasi Aktor Kasir (otomatis diwarisi Apoteker & Pemilik)
+    Kasir --> UC_Auth
+    Kasir --> UC_Dash
+    Kasir --> UC_Shift
+    Kasir --> UC_POS
+    Kasir --> UC_InputRx
+    Kasir --> UC_SalesHist
+
+    %% Asosiasi Aktor Apoteker (otomatis diwarisi Pemilik)
+    Apoteker --> UC_Med
+    Apoteker --> UC_Sup
+    Apoteker --> UC_Rack
+    Apoteker --> UC_PO
+    Apoteker --> UC_BatchMon
+    Apoteker --> UC_Opname
+    Apoteker --> UC_ManageRx
+
+    %% Asosiasi Eksklusif Aktor Pemilik (Superadmin)
+    Pemilik --> UC_Ref
+    Pemilik --> UC_User
+    Pemilik --> UC_Report
+    Pemilik --> UC_Audit
+    Pemilik --> UC_TrashTx

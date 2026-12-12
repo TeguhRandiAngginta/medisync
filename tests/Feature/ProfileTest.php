@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -95,5 +97,92 @@ class ProfileTest extends TestCase
             ->assertRedirect('/profile');
 
         $this->assertNotNull($user->fresh());
+    }
+
+    public function test_user_can_upload_replace_and_remove_profile_avatar(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+
+        $firstPhoto = UploadedFile::fake()->image('apoteker.png', 240, 240);
+        $this->actingAs($user)
+            ->patch('/profile', [
+                'name' => 'Apt. Rina',
+                'email' => $user->email,
+                'avatar' => $firstPhoto,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/profile');
+
+        $user->refresh();
+        $firstPath = $user->avatar_path;
+        $this->assertNotNull($firstPath);
+        $this->assertNotNull($user->avatar_url);
+        Storage::disk('public')->assertExists($firstPath);
+
+        $this->actingAs($user)->get(route('profile.avatar', $user))->assertOk();
+
+        $secondPhoto = UploadedFile::fake()->image('apoteker-baru.webp', 240, 240);
+        $this->actingAs($user)
+            ->patch('/profile', [
+                'name' => 'Apt. Rina',
+                'email' => $user->email,
+                'avatar' => $secondPhoto,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $user->refresh();
+        Storage::disk('public')->assertMissing($firstPath);
+        Storage::disk('public')->assertExists($user->avatar_path);
+
+        $lastPath = $user->avatar_path;
+        $this->actingAs($user)
+            ->patch('/profile', [
+                'name' => 'Apt. Rina',
+                'email' => $user->email,
+                'remove_avatar' => true,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $user->refresh();
+        $this->assertNull($user->avatar_path);
+        $this->assertNull($user->avatar_url);
+        Storage::disk('public')->assertMissing($lastPath);
+    }
+
+    public function test_profile_avatar_validates_mime_and_max_5mb_size(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+
+        $invalidDoc = UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf');
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => $invalidDoc,
+            ])
+            ->assertSessionHasErrors('avatar');
+
+        $valid4MbImg = UploadedFile::fake()->image('empat-mb.jpg', 600, 600)->size(4096);
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => $valid4MbImg,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $oversizedImg = UploadedFile::fake()->image('besar.jpg', 800, 800)->size(5500);
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => $oversizedImg,
+            ])
+            ->assertSessionHasErrors('avatar');
     }
 }

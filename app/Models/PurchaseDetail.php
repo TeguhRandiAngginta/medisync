@@ -11,7 +11,8 @@ class PurchaseDetail extends Model
     
     protected $fillable = [
         'purchase_id', 'medicine_id', 'batch_number', 
-        'expired_date', 'quantity', 'purchase_price', 'subtotal'
+        'expired_date', 'quantity', 'purchase_price', 'subtotal',
+        'uom', 'conversion_factor', 'purchase_qty', 'purchase_unit_price',
     ];
 
     protected $casts = [

@@ -42,7 +42,7 @@ class SalesHistoryController extends Controller
         $filter = $request->get('filter', 'all');
         $date = $request->get('date');
 
-        $query = $this->visibleSales()->with(['user', 'details.medicine']);
+        $query = $this->visibleSales()->with(['user:id,name', 'details.medicine']);
 
         if ($trashed) {
             $query->onlyTrashed();
@@ -89,7 +89,7 @@ class SalesHistoryController extends Controller
         $date = $request->get('date');
 
         $query = Sale::onlyTrashed()
-            ->with(['user', 'details.medicine']);
+            ->with(['user:id,name', 'details.medicine']);
 
         if ($filter === 'today') {
             $today = now()->timezone('Asia/Jakarta')->toDateString();
@@ -176,7 +176,7 @@ class SalesHistoryController extends Controller
                 }
             });
         } catch (\Exception $e) {
-            return back()->withErrors(['message' => 'Gagal memulihkan transaksi: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan transaksi: ' . $this->safeMessage($e)]);
         }
 
         return redirect()->back()->with('success', 'Transaksi berhasil dipulihkan.');
@@ -203,7 +203,7 @@ class SalesHistoryController extends Controller
                 }
             });
         } catch (\Exception $e) {
-            return back()->withErrors(['message' => 'Gagal memulihkan transaksi: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan transaksi: ' . $this->safeMessage($e)]);
         }
 
         return redirect()->back()->with('success', count($request->ids) . ' transaksi berhasil dipulihkan.');
@@ -252,7 +252,7 @@ class SalesHistoryController extends Controller
             return redirect()->back()->with('success', "{$count} transaksi penjualan berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 }

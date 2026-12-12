@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Http\Requests\StorePurchaseRequest;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\Medicine;
@@ -10,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\ProductBatch;
 use App\Services\GoogleAIService;
 use App\Services\InventoryService;
+use App\Services\PurchaseUnitConverter;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +32,7 @@ class PurchaseController extends Controller
     {
         $trashed = $request->boolean('trashed', false);
 
-        $purchases = Purchase::with(['supplier' => fn ($q) => $q->withTrashed(), 'user', 'details.medicine' => function($q) {
+        $purchases = Purchase::with(['supplier' => fn ($q) => $q->withTrashed(), 'user:id,name', 'details.medicine' => function($q) {
             $q->withTrashed();
         }])
         ->when($trashed, fn($q) => $q->onlyTrashed(), fn($q) => $q->withoutTrashed())
@@ -59,31 +61,15 @@ class PurchaseController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StorePurchaseRequest $request)
     {
-        $validated = $request->validate([
-            'internal_receipt_number' => 'required|string|unique:purchases,internal_receipt_number',
-            'invoice_number' => 'required|string|unique:purchases,invoice_number',
-            'supplier_id' => 'required|exists:suppliers,id',
-            'purchase_date' => 'required|date',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.medicine_id' => 'required|exists:medicines,id',
-            'items.*.batch_number' => 'required|string|max:100',
-            'items.*.expired_date' => 'required|date|after_or_equal:' . now()->addMonths(6)->format('Y-m-d'),
-            'items.*.quantity' => 'required|integer|min:1',
-            'items.*.uom' => 'required|string|max:50',
-            'items.*.purchase_price' => 'required|numeric|min:0',
-        ], [
-            'invoice_number.unique' => 'Tindakan Ditolak: Nomor Faktur PBF ini sudah terdaftar atau masih berada di dalam Keranjang Sampah (Trash). Silakan gunakan nomor lain atau pulihkan faktur di menu Trash.'
-        ]);
+        $validated = $request->validated();
+
+        $lines = app(PurchaseUnitConverter::class)->convertItems($validated['items']);
 
         DB::beginTransaction();
         try {
-            $totalAmount = 0;
-            foreach ($request->items as $item) {
-                $totalAmount += ($item['quantity'] * $item['purchase_price']);
-            }
+            $totalAmount = array_sum(array_column($lines, 'subtotal'));
 
             $purchase = Purchase::create([
                 'internal_receipt_number' => $validated['internal_receipt_number'],
@@ -96,26 +82,31 @@ class PurchaseController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            foreach ($request->items as $item) {
+            foreach ($lines as $line) {
+                // quantity/purchase_price = SATUAN DASAR (stok & HPP); angka faktur asli disimpan di kolom purchase_*.
                 $detail = $purchase->details()->create([
-                    'medicine_id' => $item['medicine_id'],
-                    'batch_number' => strtoupper($item['batch_number']),
-                    'expired_date' => $item['expired_date'],
-                    'quantity' => $item['quantity'],
-                    'purchase_price' => $item['purchase_price'],
-                    'subtotal' => $item['quantity'] * $item['purchase_price'],
+                    'medicine_id' => $line['medicine_id'],
+                    'batch_number' => strtoupper($line['batch_number']),
+                    'expired_date' => $line['expired_date'],
+                    'uom' => $line['uom'],
+                    'conversion_factor' => $line['conversion_factor'],
+                    'purchase_qty' => $line['purchase_qty'],
+                    'purchase_unit_price' => $line['purchase_unit_price'],
+                    'quantity' => $line['base_quantity'],
+                    'purchase_price' => $line['base_unit_cost'],
+                    'subtotal' => $line['subtotal'],
                 ]);
 
                 ProductBatch::create([
-                    'medicine_id' => $item['medicine_id'],
+                    'medicine_id' => $line['medicine_id'],
                     'purchase_detail_id' => $detail->id,
-                    'batch_number' => strtoupper($item['batch_number']),
-                    'stock_quantity' => $item['quantity'],
-                    'expired_date' => $item['expired_date'],
-                    'purchase_price' => $item['purchase_price'],
+                    'batch_number' => strtoupper($line['batch_number']),
+                    'stock_quantity' => $line['base_quantity'],
+                    'expired_date' => $line['expired_date'],
+                    'purchase_price' => $line['base_unit_cost'],
                 ]);
 
-                InventoryService::syncMedicineStock($item['medicine_id']);
+                InventoryService::syncMedicineStock($line['medicine_id']);
             }
 
             if (class_exists(AuditLog::class)) {
@@ -134,15 +125,15 @@ class PurchaseController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menyimpan transaksi: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menyimpan transaksi: ' . $this->safeMessage($e)]);
         }
     }
 
     public function scanInvoice(Request $request)
     {
         $request->validate([
-            'invoice_image' => 'required|string', 
-            'mime_type' => 'required|string'
+            'invoice_image' => 'required|string|max:7500000',
+            'mime_type' => 'required|string|in:image/jpeg,image/png,image/webp'
         ]);
 
         $prompt = 'Ekstrak data faktur obat ini. Kembalikan HANYA format JSON valid tanpa markdown seperti ini: {"invoice_number": "INV-123", "purchase_date": "YYYY-MM-DD", "items": [{"medicine_name": "Panadol", "quantity": 10, "uom": "Strip", "purchase_price": 5000, "batch_number": "B001", "expired_date": "YYYY-MM-DD"}]}';
@@ -159,7 +150,7 @@ class PurchaseController extends Controller
 
             return response()->json($result);
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Gagal membaca faktur: ' . $e->getMessage()], 500);
+            return response()->json(['message' => 'Gagal membaca faktur: ' . $this->safeMessage($e)], 500);
         }
     }
 
@@ -206,7 +197,7 @@ class PurchaseController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus pembelian: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus pembelian: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -260,7 +251,7 @@ class PurchaseController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -301,7 +292,7 @@ class PurchaseController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan data: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan data: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -336,7 +327,7 @@ class PurchaseController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus permanen data: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus permanen data: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -378,7 +369,7 @@ class PurchaseController extends Controller
                 ->with('success', count($purchases) . ' faktur pembelian berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -414,13 +405,13 @@ class PurchaseController extends Controller
                 ->with('success', "{$count} faktur pembelian berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 
     public function printPdf(Purchase $purchase)
     {
-        $purchase->load(['supplier' => fn ($q) => $q->withTrashed(), 'user', 'details.medicine']);
+        $purchase->load(['supplier' => fn ($q) => $q->withTrashed(), 'user:id,name', 'details.medicine']);
         $pdf = Pdf::loadView('pdf.purchase-receipt', compact('purchase'));
         $pdf->setPaper('a4', 'portrait');
 
@@ -432,7 +423,7 @@ class PurchaseController extends Controller
     public function trash()
     {
         $trashedPurchases = Purchase::onlyTrashed()
-            ->with(['supplier' => fn ($q) => $q->withTrashed(), 'user'])
+            ->with(['supplier' => fn ($q) => $q->withTrashed(), 'user:id,name'])
             ->latest()
             ->orderByDesc('id')
             ->paginate(25)
@@ -440,38 +431,6 @@ class PurchaseController extends Controller
 
         return Inertia::render('Purchases/Trash', [
             'purchases' => $trashedPurchases
-        ]);
-    }
-
-    public function batchesIndex()
-    {
-        $batches = ProductBatch::with([
-            'medicine' => function ($query) {
-                $query->withTrashed();
-            }, 
-            'purchaseDetail.medicine' => function ($query) {
-                $query->withTrashed();
-            },
-            'purchaseDetail.purchase.supplier'
-        ])
-        ->where('stock_quantity', '>', 0)
-        ->orderBy('expired_date', 'asc')
-        ->get()
-        ->map(function ($batch) {
-            if (!$batch->medicine || $batch->medicine->trashed()) {
-                $fallbackMedicineName = $batch->purchaseDetail?->medicine?->name;
-                if ($fallbackMedicineName) {
-                    $batch->setRelation('medicine', new \App\Models\Medicine([
-                        'name' => $fallbackMedicineName,
-                        'sku'  => $batch->purchaseDetail?->medicine?->sku ?? 'SKU-LEGACY'
-                    ]));
-                }
-            }
-            return $batch;
-        });
-
-        return Inertia::render('Purchases/Batches', [
-            'batches' => $batches
         ]);
     }
 }

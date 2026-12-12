@@ -28,7 +28,7 @@ class InventoryService
 
         $batches = ProductBatch::where('medicine_id', $medicineId)
             ->where('stock_quantity', '>', 0)
-            ->when(!$includeExpired, fn ($q) => $q->whereDate('expired_date', '>=', now()->toDateString()))
+            ->when(!$includeExpired, fn ($q) => $q->whereDate('expired_date', '>', BatchStatusService::sellableAfterDate()))
             ->orderBy('expired_date', 'asc')
             ->lockForUpdate()
             ->get();
@@ -197,8 +197,8 @@ class InventoryService
                 throw new Exception("Stok fisik sama dengan stok sistem ({$systemStock}); tidak ada selisih yang perlu dicatat.");
             }
 
-            // Rusak/kedaluwarsa/hilang hanya boleh mengurangi stok.
-            if (in_array($type, ['DAMAGE', 'EXPIRED', 'LOST'], true) && $difference > 0) {
+            // Rusak/kedaluwarsa/hilang/retur PBF hanya boleh mengurangi stok.
+            if (in_array($type, ['DAMAGE', 'EXPIRED', 'LOST', 'RETURN_PBF'], true) && $difference > 0) {
                 throw new Exception("Tipe {$type} tidak boleh menambah stok (sistem {$systemStock}, fisik {$actualStock}). Gunakan tipe CORRECTION untuk koreksi penambahan.");
             }
 

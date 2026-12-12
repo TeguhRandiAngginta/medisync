@@ -6,6 +6,8 @@ use App\Models\Prescription;
 use App\Models\PrescriptionItem;
 use App\Models\Medicine;
 use App\Models\AuditLog;
+use App\Http\Requests\PrescriptionIndexRequest;
+use App\Repositories\PrescriptionRepository;
 use App\Services\InventoryService;
 use App\Services\GoogleAIService;
 use Illuminate\Http\Request;
@@ -33,15 +35,6 @@ class PrescriptionController extends Controller
         }
     }
 
-    private function deleteAttachment(?string $path): void
-    {
-        if ($path) {
-            // disk privat (baru) dan public (lampiran lama sebelum dipindahkan)
-            \Illuminate\Support\Facades\Storage::disk('local')->delete($path);
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
-        }
-    }
-
     /** Tampilkan lampiran resep hanya untuk user yang login (route berada di grup auth + role). */
     public function attachment(Prescription $prescription)
     {
@@ -57,22 +50,16 @@ class PrescriptionController extends Controller
         abort(404, 'Lampiran resep tidak ditemukan.');
     }
 
-    public function index(Request $request)
+    public function index(PrescriptionIndexRequest $request, PrescriptionRepository $repository)
     {
-        $trashed = $request->boolean('trashed', false);
-
-        $query = Prescription::with(['user', 'items.medicine'])
-            ->when($trashed, fn($q) => $q->onlyTrashed(), fn($q) => $q->withoutTrashed())
-            ->orderBy($trashed ? 'deleted_at' : 'created_at', 'desc')
-            ->orderByDesc('id');
-
-        $prescriptions = $query->paginate(25)->withQueryString();
-        $trashedCount = Prescription::onlyTrashed()->count();
+        $view = $request->view();
 
         return Inertia::render('Prescription/Index', [
-            'prescriptions' => $prescriptions,
-            'trashed'      => $trashed,
-            'trashedCount' => $trashedCount,
+            'prescriptions' => $repository->paginateByView($view),
+            'view'          => $view,
+            'counts'        => $repository->counts(),
+            'activeDays'    => config('medisync.prescription_active_days'),
+            'retentionYears' => config('medisync.prescription_retention_years'),
         ]);
     }
 
@@ -142,7 +129,7 @@ class PrescriptionController extends Controller
             return redirect()->route('prescriptions.index')->with('success', 'Resep berhasil dicatat! Stok akan dipotong saat resep ditebus di Kasir.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menyimpan resep: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menyimpan resep: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -245,7 +232,7 @@ class PrescriptionController extends Controller
             throw $e;
         } catch (\Throwable $e) {
             Log::error('Prescription OCR Error: ' . $e->getMessage());
-            return response()->json(['message' => 'Gagal memproses gambar dengan AI: ' . $e->getMessage()], 500);
+            return response()->json(['message' => 'Gagal memproses gambar dengan AI: ' . $this->safeMessage($e)], 500);
         }
     }
 
@@ -344,7 +331,7 @@ class PrescriptionController extends Controller
             return redirect()->route('prescriptions.index')->with('success', "Resep {$prescriptionNumber} berhasil dipindahkan ke tong sampah.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memindahkan resep: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memindahkan resep: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -370,45 +357,7 @@ class PrescriptionController extends Controller
                 ->with('success', "Resep {$prescription->prescription_number} berhasil dipulihkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan resep: ' . $e->getMessage()]);
-        }
-    }
-
-    public function forceDelete($id)
-    {
-        $this->authorizeManage();
-        DB::beginTransaction();
-        try {
-            $prescription = Prescription::onlyTrashed()->findOrFail($id);
-
-            // Validasi: jika status DISPENSED (sudah ditebus di POS), tolak hapus permanen agar audit medis terjaga
-            if ($prescription->status === 'DISPENSED') {
-                DB::rollBack();
-                return back()->withErrors([
-                    'message' => "Aksi Ditolak: Resep '{$prescription->prescription_number}' berstatus DISPENSED (sudah pernah ditebus di Kasir) sehingga tidak dapat dihapus secara permanen."
-                ]);
-            }
-
-            $number = $prescription->prescription_number;
-            $attachment = $prescription->attachment;
-            PrescriptionItem::onlyTrashed()->where('prescription_id', $prescription->id)->forceDelete();
-            $prescription->forceDelete();
-            $this->deleteAttachment($attachment);
-
-            if (class_exists(AuditLog::class)) {
-                AuditLog::record(
-                    'resep', 
-                    'FORCE DELETE', 
-                    "Menghapus PERMANEN resep masuk No: {$number} dari database."
-                );
-            }
-
-            DB::commit();
-            return redirect()->route('prescriptions.index', ['trashed' => true])
-                ->with('success', "Resep {$number} berhasil dihapus secara permanen.");
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus permanen: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan resep: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -436,7 +385,7 @@ class PrescriptionController extends Controller
             return redirect()->route('prescriptions.index')->with('success', count($prescriptions) . ' resep berhasil dipindahkan ke keranjang sampah.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -465,62 +414,14 @@ class PrescriptionController extends Controller
                 ->with('success', count($prescriptions) . ' resep berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan massal: ' . $e->getMessage()]);
-        }
-    }
-
-    public function bulkForceDelete(Request $request)
-    {
-        $this->authorizeManage();
-        $validated = $request->validate([
-            'ids'   => 'required|array',
-            'ids.*' => 'integer',
-        ]);
-
-        DB::beginTransaction();
-        try {
-            $prescriptions = Prescription::onlyTrashed()->whereIn('id', $validated['ids'])->get();
-            $deletedCount = 0;
-            $failedNumbers = [];
-
-            foreach ($prescriptions as $p) {
-                if ($p->status === 'DISPENSED') {
-                    $failedNumbers[] = "{$p->prescription_number} (status DISPENSED)";
-                    continue;
-                }
-
-                $number = $p->prescription_number;
-                $attachment = $p->attachment;
-                PrescriptionItem::onlyTrashed()->where('prescription_id', $p->id)->forceDelete();
-                $p->forceDelete();
-                $this->deleteAttachment($attachment);
-                AuditLog::record('resep', 'FORCE DELETE', "Menghapus PERMANEN resep masuk No: {$number} (bulk)");
-                $deletedCount++;
-            }
-
-            if (count($failedNumbers) > 0 && $deletedCount === 0) {
-                DB::rollBack();
-                return back()->withErrors([
-                    'message' => 'Seluruh resep terpilih tidak dapat dihapus permanen karena sudah pernah ditebus di Kasir: ' . implode('; ', $failedNumbers) . '.'
-                ]);
-            }
-
-            DB::commit();
-
-            $message = "{$deletedCount} resep berhasil dihapus secara permanen.";
-            if (count($failedNumbers) > 0) {
-                $message .= ' Namun ' . count($failedNumbers) . ' resep dilewati karena sudah ditebus: ' . implode('; ', $failedNumbers) . '.';
-            }
-
-            return redirect()->route('prescriptions.index', ['trashed' => true])->with('success', $message);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
     public function edit(Prescription $prescription)
     {
+        $this->authorizeManage();
+
         if ($prescription->status !== 'DRAFT') {
             return redirect()->route('prescriptions.index')->with('error', 'Resep yang sudah ditebus tidak dapat diubah.');
         }
@@ -539,6 +440,8 @@ class PrescriptionController extends Controller
 
     public function update(Request $request, Prescription $prescription)
     {
+        $this->authorizeManage();
+
         if ($prescription->status !== 'DRAFT') {
             return back()->withErrors(['message' => 'Resep yang sudah ditebus tidak dapat diubah.']);
         }
@@ -587,7 +490,7 @@ class PrescriptionController extends Controller
             return redirect()->route('prescriptions.index')->with('success', 'Resep berhasil diperbarui!');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memperbarui resep: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memperbarui resep: ' . $this->safeMessage($e)]);
         }
     }
 }

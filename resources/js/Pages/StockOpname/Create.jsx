@@ -97,6 +97,12 @@ export default function StockOpnameCreate({ medicines = [] }) {
             desc: 'Fisik tidak ditemukan saat audit opname',
             badgeClass: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
         },
+        {
+            value: 'RETURN_PBF',
+            label: 'Retur PBF',
+            desc: 'Pengembalian obat mendekati ED ke supplier PBF',
+            badgeClass: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400'
+        },
     ];
 
     return (

@@ -109,4 +109,33 @@ class ReportExportTest extends TestCase
         $this->assertEquals(8000, $summary['total_hpp']);
         $this->assertEquals(12000, $summary['profit']);
     }
+
+    public function test_excel_preview_endpoint_returns_spreadsheet_columns_and_caps_at_15_rows(): void
+    {
+        for ($i = 1; $i <= 18; $i++) {
+            Sale::create([
+                'invoice_number' => sprintf('INV-PRV-%03d', $i),
+                'user_id' => $this->user->id,
+                'total_amount' => 15000,
+                'subtotal_amount' => 15000,
+                'paid_amount' => 15000,
+                'change_amount' => 0,
+                'payment_method' => 'QRIS',
+                'sale_date' => now()->subMinutes($i),
+            ]);
+        }
+
+        $res = $this->getJson(route('reports.preview', [
+            'type' => 'sales',
+            'start_date' => now()->subDay()->toDateString(),
+            'end_date' => now()->toDateString(),
+        ]));
+
+        $res->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.total_rows', 18)
+            ->assertJsonPath('data.preview_limit', 15)
+            ->assertJsonPath('data.columns', ['Waktu', 'No. Invoice', 'Kasir', 'Metode', 'Total Transaksi'])
+            ->assertJsonCount(15, 'data.rows');
+    }
 }
