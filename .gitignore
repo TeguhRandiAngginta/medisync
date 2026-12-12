@@ -6,6 +6,8 @@
 .phpactor.json
 .phpunit.result.cache
 .playwright-mcp/
+/docs/screenshots/
+/docs/jurnal_pdf/
 /.fleet
 /.idea
 /.nova
