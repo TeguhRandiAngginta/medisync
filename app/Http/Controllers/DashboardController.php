@@ -107,7 +107,7 @@ class DashboardController extends Controller
             ];
         })->keyBy('method');
 
-        $recentTransactions = $sales()->with('user')
+        $recentTransactions = $sales()->with('user:id,name')
             ->orderBy('sale_date', 'desc')
             ->take(5)
             ->get();
@@ -115,6 +115,7 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard/Index', [
             'stats' => [
                 'expiringBatches' => $expiringBatches,
+                'expiringRiskValue' => (float) $expiringBatches->sum('estimated_value'),
                 'lowStockMedicines' => $lowStockMedicines,
                 'todayRevenue' => (float) $todayRevenue,
                 'todayTransactions' => $todayTransactions,
