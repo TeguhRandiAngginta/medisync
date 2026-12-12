@@ -19,6 +19,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     
     // Profile Management
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/profile/avatar/{user}', [ProfileController::class, 'avatar'])->name('profile.avatar');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
@@ -29,7 +30,7 @@ Route::middleware(['auth', 'verified', 'role:superadmin,apoteker,kasir'])->group
     Route::post('/pos/shift/open', [App\Http\Controllers\CashRegisterController::class, 'openShift'])->name('pos.shift.open');
     Route::post('/pos/shift/close', [App\Http\Controllers\CashRegisterController::class, 'closeShift'])->name('pos.shift.close');
     Route::get('/api/pos/medicines', [App\Http\Controllers\PosController::class, 'searchMedicines'])->name('api.pos.medicines');
-    Route::post('/api/pos/smart-search', [App\Http\Controllers\PosController::class, 'smartSearch'])->name('api.pos.smart-search');
+    Route::post('/api/pos/smart-search', [App\Http\Controllers\PosController::class, 'smartSearch'])->middleware('throttle:20,1')->name('api.pos.smart-search');
     Route::post('/pos', [App\Http\Controllers\PosController::class, 'store'])->name('pos.store');
     Route::get('/pos/receipt/{invoice}', [App\Http\Controllers\PosController::class, 'printReceipt'])->name('pos.receipt');
     
@@ -44,15 +45,16 @@ Route::middleware(['auth', 'verified', 'role:superadmin,apoteker,kasir'])->group
     Route::post('/sales/bulk-force-delete', [SalesHistoryController::class, 'bulkForceDelete'])->name('sales.bulk-force-delete');
     
     // Prescriptions & OCR
+    Route::post('/api/ai/extract', [App\Http\Controllers\DocumentExtractionController::class, 'extract'])->middleware('throttle:15,1')->name('api.ai.extract');
+    Route::post('/api/ai/extractions/{extraction}/verify', [App\Http\Controllers\DocumentExtractionController::class, 'verify'])->middleware('throttle:30,1')->name('api.ai.verify');
     Route::post('/api/prescriptions/analyze', [PrescriptionController::class, 'analyzeImage'])->middleware('throttle:10,1')->name('api.prescriptions.analyze');
     Route::get('/api/prescriptions-drafts', [PrescriptionController::class, 'getDraftsForPos'])->name('api.prescriptions.drafts');
     Route::get('/api/prescriptions/{number}', [PrescriptionController::class, 'getForPos'])->name('api.prescriptions.get');
     Route::get('/prescriptions/{prescription}/attachment', [PrescriptionController::class, 'attachment'])->name('prescriptions.attachment');
+    Route::get('/prescriptions/{prescription}/copy', \App\Http\Controllers\PrescriptionCopyController::class)->middleware('throttle:30,1')->name('prescriptions.copy');
     Route::post('/prescriptions/bulk-destroy', [PrescriptionController::class, 'bulkDestroy'])->name('prescriptions.bulk-destroy');
     Route::post('/prescriptions/bulk-restore', [PrescriptionController::class, 'bulkRestore'])->name('prescriptions.bulk-restore');
-    Route::post('/prescriptions/bulk-force-delete', [PrescriptionController::class, 'bulkForceDelete'])->name('prescriptions.bulk-force-delete');
     Route::post('/prescriptions/{id}/restore', [PrescriptionController::class, 'restore'])->name('prescriptions.restore');
-    Route::delete('/prescriptions/{id}/force-delete', [PrescriptionController::class, 'forceDelete'])->name('prescriptions.force-delete');
     Route::resource('prescriptions', PrescriptionController::class)->except(['show', 'edit', 'update']);
     Route::get('/prescriptions/{prescription}/edit', [PrescriptionController::class, 'edit'])->name('prescriptions.edit');
     Route::put('/prescriptions/{prescription}', [PrescriptionController::class, 'update'])->name('prescriptions.update');
@@ -68,7 +70,7 @@ Route::middleware(['auth', 'verified', 'role:superadmin,apoteker'])->group(funct
     Route::post('/purchases/bulk-destroy', [PurchaseController::class, 'bulkDestroy'])->name('purchases.bulk-destroy');
     Route::post('/purchases/bulk-restore', [PurchaseController::class, 'bulkRestore'])->name('purchases.bulk-restore');
     Route::post('/purchases/bulk-force-delete', [PurchaseController::class, 'bulkForceDelete'])->name('purchases.bulk-force-delete');
-    Route::post('/api/purchases/scan-invoice', [PurchaseController::class, 'scanInvoice'])->name('api.purchases.scan');
+    Route::post('/api/purchases/scan-invoice', [PurchaseController::class, 'scanInvoice'])->middleware('throttle:10,1')->name('api.purchases.scan');
     Route::resource('purchases', PurchaseController::class);
 
     Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
@@ -96,7 +98,8 @@ Route::middleware(['auth', 'verified', 'role:superadmin,apoteker'])->group(funct
     Route::delete('/racks/{id}/force-delete', [App\Http\Controllers\RackController::class, 'forceDelete'])->name('racks.force-delete');
     Route::resource('racks', App\Http\Controllers\RackController::class);
 
-    Route::get('/product-batches', [PurchaseController::class, 'batchesIndex'])->name('batches.index');
+    Route::get('/product-batches', [\App\Http\Controllers\BatchMonitorController::class, 'index'])->name('batches.index');
+    Route::post('/product-batches/{id}/quarantine', [\App\Http\Controllers\BatchMonitorController::class, 'quarantine'])->name('batches.quarantine');
 
     Route::get('/api/stock-adjustments/medicines', [App\Http\Controllers\StockAdjustmentController::class, 'searchMedicines'])->name('api.stock-adjustments.medicines');
     Route::post('/stock-adjustments/bulk-destroy', [App\Http\Controllers\StockAdjustmentController::class, 'bulkDestroy'])->name('stock-adjustments.bulk-destroy');
@@ -110,7 +113,10 @@ Route::middleware(['auth', 'verified', 'role:superadmin,apoteker'])->group(funct
 // Akses Absolut / Eksekutif (Hanya Superadmin: Laporan, Audit, Master Referensi, Manajemen User)
 Route::middleware(['auth', 'verified', 'role:superadmin'])->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/preview', [ReportController::class, 'preview'])->name('reports.preview');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::post('/reports/ai-insight', [ReportController::class, 'aiInsight'])->middleware('throttle:10,1')->name('reports.ai-insight');
+    Route::post('/reports/ai-insight', [ReportController::class, 'aiInsight'])->middleware('throttle:10,1')->name('reports.ai-insight');
     Route::get('/audit-logs', [App\Http\Controllers\AuditLogController::class, 'index'])->name('audit-logs.index');
 
     Route::get('/references', [App\Http\Controllers\ReferenceController::class, 'index'])->name('references.index');
@@ -135,7 +141,7 @@ Route::middleware(['auth', 'verified', 'role:superadmin'])->group(function () {
     Route::post('/references/supplier-types/bulk-restore', [App\Http\Controllers\ReferenceController::class, 'bulkRestoreSupplierType'])->name('references.supplier-types.bulk-restore');
     Route::post('/references/supplier-types/bulk-force-delete', [App\Http\Controllers\ReferenceController::class, 'bulkForceDeleteSupplierType'])->name('references.supplier-types.bulk-force-delete');
 
-    // Medicine Categories (SoftDeletes — existing routes)
+    // Medicine Categories (SoftDeletes â€” existing routes)
     Route::post('/references/medicine-categories', [App\Http\Controllers\ReferenceController::class, 'storeMedicineCategory'])->name('references.medicine-categories.store');
     Route::put('/references/medicine-categories/{medicineCategory}', [App\Http\Controllers\ReferenceController::class, 'updateMedicineCategory'])->name('references.medicine-categories.update');
     Route::delete('/references/medicine-categories/{medicineCategory}', [App\Http\Controllers\ReferenceController::class, 'destroyMedicineCategory'])->name('references.medicine-categories.destroy');

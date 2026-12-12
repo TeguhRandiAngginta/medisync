@@ -138,7 +138,7 @@ class SupplierController extends Controller
             return redirect()->route('suppliers.index')->with('success', "Data Pemasok {$supplierName} berhasil dipindahkan ke tong sampah.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal menghapus: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal menghapus: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -172,7 +172,7 @@ class SupplierController extends Controller
                 ->with('success', "Pemasok {$supplier->name} berhasil dipulihkan.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal memulihkan: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -211,7 +211,7 @@ class SupplierController extends Controller
                 ->with('success', "Data pemasok {$supplierName} berhasil dihapus secara permanen.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -249,7 +249,7 @@ class SupplierController extends Controller
             return redirect()->route('suppliers.index')->with('success', $deleted . ' pemasok berhasil dipindahkan ke tong sampah.' . $skipNote);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -273,7 +273,7 @@ class SupplierController extends Controller
                 ->with('success', count($suppliers) . ' pemasok berhasil dipulihkan.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal pulihkan massal: ' . $this->safeMessage($e)]);
         }
     }
 
@@ -326,7 +326,7 @@ class SupplierController extends Controller
             return redirect()->route('suppliers.index', ['trashed' => true])->with('success', $message);
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $e->getMessage()]);
+            return back()->withErrors(['message' => 'Gagal hapus permanen massal: ' . $this->safeMessage($e)]);
         }
     }
 

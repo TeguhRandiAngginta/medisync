@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Route;
 
 class User extends Authenticatable
 {
@@ -21,11 +22,16 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'avatar_path',
         'password',
-        'role_id',      // Tambahkan ini
-        'branch_id',    // Tambahkan ini
-        'phone',        // Tambahkan ini
-        'is_active',    // Tambahkan ini
+        'role_id',
+        'branch_id',
+        'phone',
+        'is_active',
+    ];
+
+    protected $appends = [
+        'avatar_url',
     ];
 
     /**
@@ -59,5 +65,21 @@ class User extends Authenticatable
     public function branch()
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (empty($this->avatar_path)) {
+            return null;
+        }
+
+        if (Route::has('profile.avatar') && $this->id) {
+            return route('profile.avatar', [
+                'user' => $this->id,
+                'v' => $this->updated_at?->timestamp ?? 1,
+            ]);
+        }
+
+        return '/storage/' . ltrim($this->avatar_path, '/');
     }
 }
