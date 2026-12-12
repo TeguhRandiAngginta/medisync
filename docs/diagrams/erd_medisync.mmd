@@ -1,0 +1,314 @@
+erDiagram
+    branches |o--o{ users : "branch_id"
+    branches ||--o{ racks : "branch_id"
+    roles |o--o{ users : "role_id"
+    users |o--o{ audit_logs : "user_id"
+    users ||--o{ purchases : "user_id"
+    users ||--o{ stock_adjustments : "user_id"
+    users ||--o{ prescriptions : "user_id"
+    users ||--o{ cash_registers : "user_id"
+    users ||--o{ sales : "user_id"
+
+    location_types |o--o{ racks : "location_type_id"
+    supplier_types |o--o{ suppliers : "supplier_type_id"
+    medicine_categories ||--o{ medicines : "medicine_category_id"
+    suppliers |o--o{ medicines : "supplier_id"
+    racks |o--o{ medicines : "rack_id"
+
+    suppliers ||--o{ purchases : "supplier_id"
+    purchases ||--|{ purchase_details : "purchase_id"
+    medicines ||--o{ purchase_details : "medicine_id"
+
+    medicines ||--o{ product_batches : "medicine_id"
+    purchase_details |o--o{ product_batches : "purchase_detail_id"
+
+    medicines ||--o{ stock_adjustments : "medicine_id"
+    product_batches |o--o{ stock_adjustments : "product_batch_id"
+
+    prescriptions ||--|{ prescription_items : "prescription_id"
+    medicines ||--o{ prescription_items : "medicine_id"
+
+    cash_registers |o--o{ sales : "cash_register_id"
+    sales ||--|{ sale_details : "sale_id"
+    medicines ||--o{ sale_details : "medicine_id"
+    sale_details ||--o{ sale_detail_batches : "sale_detail_id"
+    product_batches ||--o{ sale_detail_batches : "product_batch_id"
+
+    branches {
+        bigint id PK
+        varchar name
+        varchar code UK
+        text address
+        varchar phone
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    roles {
+        bigint id PK
+        varchar name
+        varchar slug UK
+        varchar description
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    users {
+        bigint id PK
+        bigint branch_id FK
+        bigint role_id FK
+        varchar name
+        varchar email UK
+        timestamp email_verified_at
+        varchar password
+        varchar phone
+        boolean is_active
+        varchar remember_token
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    audit_logs {
+        bigint id PK
+        bigint user_id FK
+        varchar module
+        varchar action
+        text description
+        varchar ip_address
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    location_types {
+        bigint id PK
+        varchar name
+        varchar prefix_code
+        varchar intended_for
+        text description
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    racks {
+        bigint id PK
+        bigint location_type_id FK
+        bigint branch_id FK
+        varchar code UK
+        varchar name
+        varchar description
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    supplier_types {
+        bigint id PK
+        varchar name
+        varchar prefix_code
+        text description
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    suppliers {
+        bigint id PK
+        bigint supplier_type_id FK
+        varchar code UK
+        varchar name
+        varchar contact_person
+        varchar phone
+        varchar email
+        text address
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    medicine_categories {
+        bigint id PK
+        varchar name UK
+        text description
+        boolean is_active
+        timestamp deleted_at
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    medicines {
+        bigint id PK
+        bigint medicine_category_id FK
+        bigint supplier_id FK
+        bigint rack_id FK
+        varchar sku UK
+        varchar barcode UK
+        varchar name
+        int stock
+        int current_stock
+        int minimum_stock
+        varchar generic_name
+        varchar dosage_form
+        varchar dosage_strength
+        boolean requires_prescription
+        varchar base_unit
+        decimal selling_price
+        int min_stock
+        int max_stock
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    purchases {
+        bigint id PK
+        varchar internal_receipt_number UK
+        varchar invoice_number UK
+        bigint supplier_id FK
+        bigint user_id FK
+        date purchase_date
+        decimal total_amount
+        enum status
+        text notes
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    purchase_details {
+        bigint id PK
+        bigint purchase_id FK
+        bigint medicine_id FK
+        varchar batch_number
+        date expired_date
+        int quantity
+        decimal purchase_price
+        decimal subtotal
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    product_batches {
+        bigint id PK
+        bigint medicine_id FK
+        bigint purchase_detail_id FK
+        varchar batch_number
+        int stock_quantity
+        date expired_date
+        decimal purchase_price
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    stock_adjustments {
+        bigint id PK
+        bigint medicine_id FK
+        bigint product_batch_id FK
+        bigint user_id FK
+        int system_stock
+        int actual_stock
+        int difference
+        enum type
+        text notes
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    prescriptions {
+        bigint id PK
+        varchar prescription_number UK
+        varchar patient_name
+        varchar doctor_name
+        date prescription_date
+        enum status
+        text notes
+        varchar attachment
+        bigint user_id FK
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    prescription_items {
+        bigint id PK
+        bigint prescription_id FK
+        bigint medicine_id FK
+        int quantity
+        varchar signa
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    cash_registers {
+        bigint id PK
+        bigint user_id FK
+        datetime opened_at
+        datetime closed_at
+        decimal opening_amount
+        decimal closing_amount
+        decimal system_cash_amount
+        decimal system_qris_amount
+        decimal system_transfer_amount
+        decimal expected_cash_amount
+        decimal cash_difference
+        text notes
+        enum status
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    sales {
+        bigint id PK
+        varchar invoice_number UK
+        bigint user_id FK
+        bigint cash_register_id FK
+        datetime sale_date
+        decimal subtotal_amount
+        decimal discount_amount
+        decimal total_amount
+        varchar status
+        decimal paid_amount
+        decimal change_amount
+        varchar payment_method
+        decimal cash_amount
+        decimal qris_amount
+        decimal transfer_amount
+        varchar customer_name
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    sale_details {
+        bigint id PK
+        bigint sale_id FK
+        bigint medicine_id FK
+        varchar batch_number
+        int quantity
+        decimal selling_price
+        decimal purchase_price
+        decimal subtotal
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    sale_detail_batches {
+        bigint id PK
+        bigint sale_detail_id FK
+        bigint product_batch_id FK
+        int quantity
+        decimal purchase_price
+        timestamp created_at
+        timestamp updated_at
+    }
